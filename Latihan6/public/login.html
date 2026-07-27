@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .card {
+      background: #1e293b;
+      padding: 36px;
+      border-radius: 16px;
+      border: 1px solid #334155;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .card h2 {
+      color: #f8fafc;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .card p.subtitle {
+      color: #94a3b8;
+      font-size: 0.875rem;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+      background-color: #0f172a;
+      color: #f8fafc;
+      transition: all 0.2s ease;
+    }
+
+    input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+    }
+
+    .password-container {
+      position: relative;
+    }
+
+    .password-container input {
+      padding-right: 42px;
+    }
+
+    .toggle-password {
+      position: absolute;
+      right: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      color: #94a3b8;
+      user-select: none;
+      transition: color 0.2s ease;
+    }
+
+    .toggle-password:hover {
+      color: #f8fafc;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background-color 0.2s ease;
+    }
+
+    button:hover {
+      background-color: #1d4ed8;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>Selamat Datang</h2>
+    <p class="subtitle">Silakan login untuk mengakses fitur</p>
+
+    <div class="form-group">
+      <label for="username">Username</label>
+      <input type="text" id="username" placeholder="Masukkan username">
+    </div>
+
+    <div class="form-group">
+      <label for="password">Password</label>
+      <div class="password-container">
+        <input type="password" id="password" placeholder="Masukkan password">
+        <span class="toggle-password" id="togglePassword" onclick="togglePasswordVisibility()">👁️</span>
+      </div>
+    </div>
+
+    <button onclick="handleLogin()">Login</button>
+  </div>
+
+  <script>
+    // Cek Sesi: Jika token sudah ada di localStorage, langsung redirect ke /konversi-suhu
+    window.addEventListener('DOMContentLoaded', () => {
+      const token = localStorage.getItem('token');
+      if (token) {
+        window.location.href = '/konversi-suhu';
+      }
+    });
+
+    // Toggle Sembunyikan/Tampilkan Password
+    function togglePasswordVisibility() {
+      const passwordInput = document.getElementById('password');
+      const toggleIcon = document.getElementById('togglePassword');
+
+      if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        toggleIcon.textContent = '🙈';
+      } else {
+        passwordInput.type = 'password';
+        toggleIcon.textContent = '👁️';
+      }
+    }
+
+    // Fungsi Login
+    async function handleLogin() {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      if (!username || !password) {
+        alert('Username dan password wajib diisi!');
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json' 
+          },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          // Simpan token ke localStorage
+          localStorage.setItem('token', data.token);
+          // Redireksi halaman ke route /konversi-suhu
+          window.location.href = '/konversi-suhu';
+        } else {
+          alert(data.message || 'Login Gagal!');
+        }
+      } catch (err) {
+        alert('Gagal terhubung ke server!');
+      }
+    }
+  </script>
+</body>
+</html>
