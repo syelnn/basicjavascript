@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tambah Buku Baru</title>
+  
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    body {
+      background-color: #f4f6f9;
+      padding: 30px;
+      display: flex;
+      justify-content: center;
+    }
+    .card {
+      background: #ffffff;
+      padding: 30px;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+    }
+    h2 {
+      margin-bottom: 20px;
+      color: #333333;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: #495057;
+      font-size: 14px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ced4da;
+      border-radius: 6px;
+      outline: none;
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      border-color: #0d6efd;
+    }
+    .btn-group {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 25px;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      text-decoration: none;
+      text-align: center;
+    }
+    .btn-submit {
+      background-color: #0d6efd;
+      color: #ffffff;
+    }
+    .btn-back {
+      background-color: #6c757d;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>Tambah Buku Baru</h2>
+    <form id="addBookForm">
+      <div class="form-group">
+        <label for="title">Judul Buku</label>
+        <input type="text" id="title" placeholder="Masukkan judul buku" required>
+      </div>
+
+      <div class="form-group">
+        <label for="authorName">Nama Penulis</label>
+        <input type="text" id="authorName" placeholder="Masukkan nama penulis" required>
+      </div>
+
+      <div class="form-group">
+        <label for="categorySelect">Kategori</label>
+        <select id="categorySelect">
+          <option value="">-- Pilih Kategori --</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="customCatGroup" style="display: none;">
+        <label for="customCategoryName">Nama Kategori Baru</label>
+        <input type="text" id="customCategoryName" placeholder="Tuliskan nama kategori baru">
+      </div>
+
+      <div class="form-group">
+        <label for="year">Tahun Terbit</label>
+        <input type="number" id="year" placeholder="2024" required>
+      </div>
+
+      <div class="btn-group">
+        <a href="dashboard.html" class="btn btn-back">Batal</a>
+        <button type="submit" class="btn btn-submit">Simpan Buku</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    $(document).ready(function() {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        window.location.href = 'index.html';
+        return;
+      }
+
+      // Load Kategori
+      $.ajax({
+        url: 'http://localhost:3000/api/categories',
+        type: 'GET',
+        headers: { 'Authorization': 'Bearer ' + token },
+        success: function(categories) {
+          let options = '<option value="">-- Pilih Kategori --</option>';
+          categories.forEach(cat => {
+            options += `<option value="${cat.name}">${cat.name}</option>`;
+          });
+          options += '<option value="__NEW__">+ Tambah Kategori Baru</option>';
+          $('#categorySelect').html(options);
+        },
+        error: function(xhr) {
+          if (xhr.status === 401 || xhr.status === 403) {
+            localStorage.removeItem('token');
+            localStorage.removeItem('books_cache');
+            window.location.href = 'index.html';
+          }
+        }
+      });
+
+      // Toggle Custom Category Input
+      $('#categorySelect').change(function() {
+        if ($(this).val() === '__NEW__') {
+          $('#customCatGroup').show();
+        } else {
+          $('#customCatGroup').hide();
+        }
+      });
+
+      // Form Submit Handler
+      $('#addBookForm').submit(function(e) {
+        e.preventDefault();
+
+        let finalCategory = $('#categorySelect').val();
+        if (finalCategory === '__NEW__') {
+          finalCategory = $('#customCategoryName').val().trim();
+        }
+
+        $.ajax({
+          url: 'http://localhost:3000/api/books',
+          type: 'POST',
+          headers: { 'Authorization': 'Bearer ' + token },
+          contentType: 'application/json',
+          data: JSON.stringify({
+            title: $('#title').val().trim(),
+            authorName: $('#authorName').val().trim(),
+            categoryName: finalCategory,
+            year: $('#year').val()
+          }),
+          success: function() {
+            // HAPUS CACHE AGAR DASHBOARD MENGAMBIL DATA FRESH DARI DATABASE
+            localStorage.removeItem('books_cache');
+
+            Swal.fire({
+              title: 'Berhasil!',
+              text: 'Buku berhasil ditambahkan',
+              icon: 'success'
+            }).then(() => {
+              window.location.href = 'dashboard.html';
+            });
+          },
+          error: function(xhr) {
+            if (xhr.status === 401 || xhr.status === 403) {
+              localStorage.removeItem('token');
+              localStorage.removeItem('books_cache');
+              window.location.href = 'index.html';
+              return;
+            }
+            const res = xhr.responseJSON || {};
+            Swal.fire('Error', res.message || 'Gagal menyimpan buku', 'error');
+          }
+        });
+      });
+    });
+  </script>
+
+</body>
+</html>
