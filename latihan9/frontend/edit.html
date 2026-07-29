@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Buku</title>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    body {
+      background-color: #f4f6f9;
+      padding: 30px;
+      display: flex;
+      justify-content: center;
+    }
+    .card {
+      background: #ffffff;
+      padding: 30px;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 500px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+    }
+    h2 {
+      margin-bottom: 20px;
+      color: #333333;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 600;
+      color: #495057;
+      font-size: 14px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ced4da;
+      border-radius: 6px;
+      outline: none;
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      border-color: #ffc107;
+    }
+    .btn-group {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 25px;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      text-decoration: none;
+      text-align: center;
+    }
+    .btn-submit {
+      background-color: #ffc107;
+      color: #212529;
+    }
+    .btn-back {
+      background-color: #6c757d;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>Edit Data Buku</h2>
+    <form id="editBookForm">
+      <div class="form-group">
+        <label for="title">Judul Buku</label>
+        <input type="text" id="title" required>
+      </div>
+
+      <div class="form-group">
+        <label for="authorName">Nama Penulis</label>
+        <input type="text" id="authorName" required>
+      </div>
+
+      <div class="form-group">
+        <label for="categorySelect">Kategori</label>
+        <select id="categorySelect">
+          <option value="">-- Pilih Kategori --</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="customCatGroup" style="display: none;">
+        <label for="customCategoryName">Nama Kategori Baru</label>
+        <input type="text" id="customCategoryName" placeholder="Tuliskan nama kategori baru">
+      </div>
+
+      <div class="form-group">
+        <label for="year">Tahun Terbit</label>
+        <input type="number" id="year" required>
+      </div>
+
+      <div class="btn-group">
+        <a href="dashboard.html" class="btn btn-back">Batal</a>
+        <button type="submit" class="btn btn-submit">Update Buku</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    $(document).ready(function() {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        window.location.href = 'index.html';
+        return;
+      }
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const bookId = urlParams.get('id');
+
+      if (!bookId) {
+        Swal.fire('Error', 'ID Buku tidak ditemukan!', 'error').then(() => {
+          window.location.href = 'dashboard.html';
+        });
+        return;
+      }
+
+      // Load Kategori lalu Fetch Detail Buku
+      $.ajax({
+        url: 'http://localhost:3000/api/categories',
+        type: 'GET',
+        headers: { 'Authorization': 'Bearer ' + token },
+        success: function(categories) {
+          let options = '<option value="">-- Pilih Kategori --</option>';
+          categories.forEach(cat => {
+            options += `<option value="${cat.name}">${cat.name}</option>`;
+          });
+          options += '<option value="__NEW__">+ Tambah Kategori Baru</option>';
+          $('#categorySelect').html(options);
+
+          fetchBookDetail();
+        },
+        error: function(xhr) {
+          if (xhr.status === 401 || xhr.status === 403) {
+            localStorage.removeItem('token');
+            localStorage.removeItem('books_cache');
+            window.location.href = 'index.html';
+          }
+        }
+      });
+
+      function fetchBookDetail() {
+        $.ajax({
+          url: `http://localhost:3000/api/books/${bookId}`,
+          type: 'GET',
+          headers: { 'Authorization': 'Bearer ' + token },
+          success: function(book) {
+            $('#title').val(book.title);
+            $('#authorName').val(book.author ? book.author.name : '');
+            $('#year').val(book.year);
+
+            if (book.category) {
+              $('#categorySelect').val(book.category.name);
+            }
+          },
+          error: function(xhr) {
+            if (xhr.status === 401 || xhr.status === 403) {
+              localStorage.removeItem('token');
+              localStorage.removeItem('books_cache');
+              window.location.href = 'index.html';
+              return;
+            }
+            Swal.fire('Error', 'Buku tidak ditemukan!', 'error').then(() => {
+              window.location.href = 'dashboard.html';
+            });
+          }
+        });
+      }
+
+      // Toggle Custom Category Input
+      $('#categorySelect').change(function() {
+        if ($(this).val() === '__NEW__') {
+          $('#customCatGroup').show();
+        } else {
+          $('#customCatGroup').hide();
+        }
+      });
+
+      // Form Submit Handler
+      $('#editBookForm').submit(function(e) {
+        e.preventDefault();
+
+        let finalCategory = $('#categorySelect').val();
+        if (finalCategory === '__NEW__') {
+          finalCategory = $('#customCategoryName').val().trim();
+        }
+
+        $.ajax({
+          url: `http://localhost:3000/api/books/${bookId}`,
+          type: 'PUT',
+          headers: { 'Authorization': 'Bearer ' + token },
+          contentType: 'application/json',
+          data: JSON.stringify({
+            title: $('#title').val().trim(),
+            authorName: $('#authorName').val().trim(),
+            categoryName: finalCategory,
+            year: $('#year').val()
+          }),
+          success: function() {
+            // HAPUS CACHE AGAR DATA PERUBAHAN TAMPIL TEPAT DI DASHBOARD
+            localStorage.removeItem('books_cache');
+
+            Swal.fire({
+              title: 'Berhasil!',
+              text: 'Data buku berhasil diperbarui',
+              icon: 'success'
+            }).then(() => {
+              window.location.href = 'dashboard.html';
+            });
+          },
+          error: function(xhr) {
+            if (xhr.status === 401 || xhr.status === 403) {
+              localStorage.removeItem('token');
+              localStorage.removeItem('books_cache');
+              window.location.href = 'index.html';
+              return;
+            }
+            const res = xhr.responseJSON || {};
+            Swal.fire('Error', res.message || 'Gagal memperbarui buku', 'error');
+          }
+        });
+      });
+    });
+  </script>
+
+</body>
+</html>

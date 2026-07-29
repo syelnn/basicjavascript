@@ -1,0 +1,17 @@
+# Folder 
+.agents/
+.claude/
+.windsurf/
+skills-lock
+
+# Dependencies (Mengcover root, backend, frontend, dll)
+node_modules/
+**/node_modules/
+
+# Environment
+.env
+**/.env
+
+# System Files Windows/Mac
+.DS_Store
+Thumbs.db
